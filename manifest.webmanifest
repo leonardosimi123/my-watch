@@ -1,0 +1,10 @@
+{
+  "name": "My Watch - Diario personale",
+  "short_name": "My Watch",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#101116",
+  "theme_color": "#101116",
+  "description": "Il tuo diario personale di film, serie, anime.",
+  "icons": [{"src":"icon.png","sizes":"512x512","type":"image/png"}]
+}

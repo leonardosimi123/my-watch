@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="My Watch">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<title>My Watch</title>
+<style>
+:root{color-scheme:dark;--bg:#101116;--panel:#191b23;--panel2:#242733;--line:#343744;--muted:#a3a6b4;--text:#f5f5f7;--purple:#a294ff;--red:#e15b62;--yellow:#e6bf50;--green:#62bd83;--blue:#61bce9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:0 0 calc(82px + env(safe-area-inset-bottom))}
+header{padding:calc(16px + env(safe-area-inset-top)) 18px 12px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:rgba(16,17,22,.95);backdrop-filter:blur(16px);z-index:5;border-bottom:1px solid rgba(52,55,68,.5)}
+.brand{font-weight:850;letter-spacing:1.8px;font-size:19px}.brand span{color:var(--purple)}.sub{color:var(--muted);font-size:12px;margin-top:3px}
+main{padding:10px 16px 24px;max-width:820px;margin:auto}.view{display:none}.view.active{display:block}
+h1{font-size:27px;margin:12px 0 5px}h2{font-size:19px;margin:22px 0 12px}h3{font-size:15px;margin:0 0 8px}.muted{color:var(--muted)}.small{font-size:12px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:18px 0}.stat,.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px}.stat b{font-size:27px;display:block;margin:7px 0 2px}.stat span{font-size:12px;color:var(--muted)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.btn{border:0;border-radius:12px;background:var(--purple);color:#171421;padding:12px 15px;font-weight:750;font-size:14px}.btn.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}.btn.danger{background:#44252a;color:#ffb6ba}.btn:disabled{opacity:.45}
+input,select,textarea{width:100%;background:#11131a;border:1px solid var(--line);border-radius:11px;padding:12px;color:var(--text);font:inherit;margin:5px 0 12px}label{font-size:12px;color:var(--muted);display:block}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.item{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.poster{width:48px;height:62px;border-radius:9px;background:linear-gradient(145deg,#38334f,#20232e);display:grid;place-items:center;color:#c9c1ff;font-size:20px;flex-shrink:0}.iteminfo{flex:1;min-width:0}.iteminfo b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tag{font-size:11px;color:#c8c0ff;background:#302b48;padding:4px 8px;border-radius:20px}
+nav{position:fixed;bottom:0;left:0;right:0;background:rgba(24,26,34,.97);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:9px 5px calc(9px + env(safe-area-inset-bottom));z-index:10;backdrop-filter:blur(15px)}
+nav button{background:none;border:0;color:var(--muted);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px 10px}nav button strong{font-size:19px;font-weight:500}nav button.active{color:var(--purple)}
+.season-wrap{overflow-x:auto;padding-bottom:8px}.seasons{display:flex;gap:12px;align-items:flex-start;min-width:max-content}.season{width:78px;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:9px 7px}.season-title{text-align:center;color:var(--muted);font-size:10px;font-weight:800;margin-bottom:9px}.episode{width:100%;height:43px;border:0;border-radius:8px;margin:0 0 7px;font-weight:800;color:#171820;font-size:13px}.episode.unrated{background:#454957;color:#d4d6df}.episode:last-child{margin-bottom:0}
+.empty{padding:22px;text-align:center;background:var(--panel);border:1px dashed var(--line);border-radius:15px;color:var(--muted);line-height:1.5}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;z-index:20}.modal.open{display:flex}.sheet{background:var(--panel);border-radius:22px 22px 0 0;padding:22px 18px calc(24px + env(safe-area-inset-bottom));width:100%;max-height:90vh;overflow:auto;border-top:1px solid var(--line)}.sheet h2{margin:0 0 18px}.close{background:var(--panel2);border:0;color:var(--text);border-radius:9px;padding:8px 11px}
+.rating-input{font-size:28px;text-align:center;font-weight:800;letter-spacing:1px}.note{background:#252333;border:1px solid #39334e;border-radius:13px;padding:12px;color:#d5d0ee;font-size:12px;line-height:1.45;margin-top:14px}
+#rateModal{z-index:25}
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#343044;padding:10px 15px;border-radius:20px;display:none;z-index:30;font-size:13px}
+.pill{display:inline-block;background:var(--panel2);border:1px solid var(--line);padding:6px 9px;border-radius:20px;font-size:11px;color:var(--muted)}
+.search{margin:12px 0}.bar{height:8px;background:#30333e;border-radius:20px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--purple)}
+.inline{display:flex;gap:8px;align-items:center}.inline>*{flex:1}
+@media(min-width:650px){.stats{grid-template-columns:repeat(4,1fr)}.modal{align-items:center;justify-content:center}.sheet{max-width:500px;border-radius:22px}.episode{height:48px}}
+.ep{width:42px;height:38px;border:0;border-radius:8px;background:var(--panel2);color:var(--text);margin:0 6px 6px 0}.ep.on{background:var(--purple);color:#171421;font-weight:800}.ep:disabled{opacity:.35}
+.item img{width:48px;height:72px;border-radius:8px;object-fit:cover}
+</style>
+</head>
+<body>
+<header><div><div class="brand">MY <span>WATCH</span></div><div class="sub">Il tuo diario personale di visione</div></div><span class="pill">SOLO SU QUESTO IPHONE</span></header>
+<main>
+<section id="home" class="view active">
+<h1>La tua attività</h1><div class="muted">Film, serie e anime in un solo posto.</div>
+<div class="card" style="margin-top:14px"><h3>Cosa hai guardato?</h3><input id="q" type="search" placeholder="Cerca film, serie o anime…" enterkeyhint="search"><div id="results"></div></div>
+<div class="stats">
+<div class="stat"><span>Film</span><b id="filmCount">0</b><span>registrati</span></div><div class="stat"><span>Serie</span><b id="seriesCount">0</b><span>nel tuo archivio</span></div>
+<div class="stat"><span>Anime</span><b id="animeCount">0</b><span>nel tuo archivio</span></div><div class="stat"><span>Ore stimate</span><b id="hoursCount">0h</b><span>da durate inserite</span></div>
+</div>
+<div class="row"><h2>Da valutare</h2><span class="tag" id="pendingCount">0</span></div><div id="pendingList"></div>
+<h2>Guardati di recente</h2><div id="recentList"></div>
+<div class="note">Nota trasparente: questa versione non legge automaticamente le altre app. iOS non permette a un normale sito di vedere cosa riproducono Netflix, Prime Video o Sky Go. Puoi registrare la visione qui e importare file di cronologia quando disponibili. Non inserire mai le password delle piattaforme.</div>
+</section>
+<section id="library" class="view">
+<h1>La tua libreria</h1><div class="muted">Il tuo archivio personale.</div><div class="actions"><button class="btn" onclick="openAdd()">＋ Aggiungi contenuto</button><button class="btn secondary" onclick="openLog()">＋ Registra visione</button></div>
+<input class="search" id="searchBox" placeholder="Cerca nella libreria…" oninput="renderLibrary()">
+<div class="inline"><select id="filterType" onchange="renderLibrary()"><option value="">Tutti i tipi</option><option value="film">Film</option><option value="serie">Serie TV</option><option value="anime">Anime</option></select><select id="filterPlatform" onchange="renderLibrary()"><option value="">Tutte le piattaforme</option><option>Netflix</option><option>Prime Video</option><option>Sky Go</option><option>Altro</option></select></div>
+<div id="libraryList"></div>
+</section>
+<section id="stats" class="view">
+<h1>Statistiche</h1><div class="muted">I numeri del tuo archivio, aggiornati dai dati registrati.</div>
+<div class="stats"><div class="stat"><span>Film</span><b id="sFilms">0</b></div><div class="stat"><span>Serie e anime</span><b id="sSeries">0</b></div><div class="stat"><span>Episodi valutati</span><b id="sRated">0</b></div><div class="stat"><span>Media voti</span><b id="sAverage">—</b></div></div>
+<div class="card"><h3>Attività per piattaforma</h3><div id="platformStats" class="muted">Nessun dato ancora.</div></div>
+<h2>Le tue valutazioni migliori</h2><div id="topRated"></div>
+</section>
+<section id="settings" class="view">
+<h1>Impostazioni</h1>
+<div class="card" style="margin-bottom:12px"><h3>Ricerca titoli (TMDB)</h3><input id="apiKey" placeholder="Incolla la tua API Key" autocomplete="off" autocapitalize="off"><button class="btn" onclick="saveKey()">Salva chiave</button><p class="small">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>
+<div class="card" style="margin-bottom:12px"><h3>Importa da Netflix</h3><p class="small">Scegli NetflixViewingHistory.csv. Tieni l'app aperta finché non finisce.</p><input type="file" accept=".csv,text/csv" onchange="importNetflix(event)"><div id="impLog" class="small"></div></div>
+<div class="card"><h3>Archivio e privacy</h3><p class="muted">I dati sono salvati localmente nel browser di questo dispositivo. Non vengono caricati su un server da questa app.</p><div class="actions"><button class="btn secondary" onclick="exportData()">Esporta backup</button><button class="btn secondary" onclick="document.getElementById('importFile').click()">Importa backup</button><input id="importFile" type="file" accept="application/json" style="display:none" onchange="importData(event)"></div></div>
+<div class="card" style="margin-top:12px"><h3>Importazione cronologie</h3><p class="muted">Puoi importare un backup JSON creato da My Watch. L'importazione diretta dei dati Netflix, Prime Video o Sky Go richiede un convertitore specifico, da aggiungere dopo aver verificato il formato dei file esportati.</p></div>
+<div class="card" style="margin-top:12px"><h3>Piattaforme previste</h3><p class="muted">Netflix · Prime Video · Sky Go</p><p class="small">Nessuna connessione è attiva in questa versione. Le API e i metodi di esportazione ufficiali verranno integrati soltanto dove consentito e tecnicamente possibile.</p></div>
+<div class="actions"><button class="btn danger" onclick="clearData()">Cancella tutti i dati</button></div>
+</section>
+</main>
+<nav><button class="active" data-tab="home"><strong>⌂</strong>Home</button><button data-tab="library"><strong>▤</strong>Libreria</button><button data-tab="stats"><strong>▥</strong>Statistiche</button><button data-tab="settings"><strong>⚙</strong>Impostazioni</button></nav>
+<div class="modal" id="addModal"><div class="sheet"><div class="row"><h2>Aggiungi contenuto</h2><button class="close" onclick="closeModal('addModal')">Chiudi</button></div>
+<label>Titolo</label><input id="title" placeholder="Es. Stranger Things">
+<label>Tipo</label><select id="type"><option value="film">Film</option><option value="serie">Serie TV</option><option value="anime">Anime</option></select>
+<label>Piattaforma</label><select id="platform"><option>Netflix</option><option>Prime Video</option><option>Sky Go</option><option>Altro</option></select>
+<label>Durata in minuti (facoltativa, per film)</label><input id="duration" type="number" min="1" max="1000" placeholder="Es. 112">
+<div id="episodeFields"><label>Episodi per stagione, separati da virgola</label><input id="episodes" value="8" placeholder="Es. 8, 10, 8"><div class="small">Ogni numero crea una colonna stagione con un quadratino per episodio.</div></div>
+<div class="actions"><button class="btn" onclick="saveContent()">Salva contenuto</button></div></div></div>
+<div class="modal" id="logModal"><div class="sheet"><div class="row"><h2>Registra una visione</h2><button class="close" onclick="closeModal('logModal')">Chiudi</button></div>
+<label>Contenuto</label><select id="logItem"></select><div id="logEpisodeFields"><div class="inline"><div><label>Stagione</label><select id="logSeason"></select></div><div><label>Episodio</label><select id="logEpisode"></select></div></div></div>
+<label>Data visione</label><input id="logDate" type="date"><label>Durata vista in minuti (facoltativa)</label><input id="logDuration" type="number" min="1" placeholder="Es. 48">
+<div class="actions"><button class="btn" onclick="saveLog()">Registra visione</button></div></div></div>
+<div class="modal" id="rateModal"><div class="sheet"><div class="row"><h2>Il tuo voto</h2><button class="close" onclick="queue=[];touring=false;closeModal('rateModal')">Chiudi</button></div><div id="rateEpisodeName" class="muted"></div><label style="margin-top:18px">Voto da 1.0 a 10.0</label><input id="ratingValue" class="rating-input" inputmode="decimal" placeholder="8.5" maxlength="4"><div class="small">Scrivi direttamente il voto con una sola cifra decimale.</div><div class="actions"><button class="btn" onclick="saveRating()">Salva voto</button><button class="btn secondary" onclick="skipRating()">Più tardi</button></div></div></div>
+<div class="modal" id="pickModal"><div class="sheet"><div class="row"><h2 id="pickTitle"></h2><button class="close" onclick="closeModal('pickModal')">Chiudi</button></div><div class="small">Tocca gli episodi che hai visto.</div><div id="pickBody"></div><div class="actions"><button class="btn" onclick="savePick()">Conferma e vota</button></div></div></div>
+<div class="toast" id="toast"></div>
+<script>
+const KEY='mywatch-local-v2';let db=load();let currentRating=null;
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{items:[],views:[]}}catch(e){return{items:[],views:[]}}}
+function persist(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function allEpisodes(){let a=[];db.items.forEach(it=>(it.seasons||[]).forEach((s,si)=>s.ratings.forEach((v,ei)=>a.push({item:it,season:si+1,episode:ei+1,vote:v,watched:s.watched[ei]}))));return a}
+function films(){return db.items.filter(i=>i.type==='film').map(i=>({item:i,season:0,episode:0,vote:i.vote??null,watched:!!i.watched}))}
+function pending(){return allEpisodes().concat(films()).filter(e=>e.watched&&e.vote===null)}
+function where(e){return e.season?`Stagione ${e.season} · Episodio ${e.episode}`:'Film'}
+function color(v){return v===null?'#454957':v<4?'#e15b62':v<6?'#e6bf50':v<=8.5?'#62bd83':'#61bce9'}
+function avg(it){if(it.type==='film')return it.vote==null?'—':it.vote.toFixed(1);let vals=(it.seasons||[]).flatMap(s=>s.ratings).filter(v=>v!==null);return vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1):'—'}
+function render(){
+ let films=db.items.filter(x=>x.type==='film').length,series=db.items.filter(x=>x.type==='serie').length,anime=db.items.filter(x=>x.type==='anime').length;
+ let eps=allEpisodes(),rated=eps.filter(e=>e.vote!==null),all=rated.concat(films().filter(e=>e.vote!==null)),mins=db.views.reduce((n,v)=>n+(Number(v.duration)||0),0);
+ filmCount.textContent=films;seriesCount.textContent=series;animeCount.textContent=anime;hoursCount.textContent=(mins/60).toFixed(1)+'h';pendingCount.textContent=pending().length+' da votare';
+ sFilms.textContent=films;sSeries.textContent=series+anime;sRated.textContent=rated.length;sAverage.textContent=all.length?(all.reduce((a,b)=>a+b.vote,0)/all.length).toFixed(1):'—';
+ pendingList.innerHTML=pending().slice(0,8).map(p=>`<div class="item"><div class="poster">▶</div><div class="iteminfo"><b>${esc(p.item.title)}</b><span class="small">${where(p)}</span></div><button class="btn secondary" onclick="rate('${p.item.id}',${p.season-1},${p.episode-1})">Vota</button></div>`).join('')||'<div class="empty">Niente in attesa di voto.</div>';
+ recentList.innerHTML=db.views.slice().reverse().slice(0,5).map(v=>{let it=db.items.find(i=>i.id===v.itemId);return it?`<div class="item"><div class="poster">▶</div><div class="iteminfo"><b>${esc(it.title)}</b><span class="small">${esc(v.date||'')} · ${v.season?'Stagione '+v.season+' · Episodio '+v.episode:it.type}</span></div></div>`:''}).join('')||'<div class="empty">Le visioni registrate appariranno qui.</div>';
+ renderLibrary();
+ let counts={};db.items.forEach(i=>counts[i.platform]=(counts[i.platform]||0)+1);platformStats.innerHTML=Object.keys(counts).length?Object.entries(counts).map(([k,v])=>`<div class="row" style="padding:8px 0"><span>${esc(k)}</span><b>${v}</b></div>`).join(''):'Nessun dato ancora.';
+ topRated.innerHTML=all.slice().sort((a,b)=>b.vote-a.vote).slice(0,5).map(e=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(e.item.title)}${e.season?` · S${e.season} E${e.episode}`:''}</span><b style="color:${color(e.vote)}">${e.vote.toFixed(1)}</b></div>`).join('')||'<div class="empty">Valuta film ed episodi per creare la tua classifica.</div>';
+}
+function renderLibrary(){let q=(searchBox.value||'').toLowerCase(),ft=filterType.value,fp=filterPlatform.value;let items=db.items.filter(i=>(!q||i.title.toLowerCase().includes(q))&&(!ft||i.type===ft)&&(!fp||i.platform===fp));libraryList.innerHTML=items.map(itemRow).join('')||'<div class="empty">Nessun contenuto trovato.</div>'}
+function itemRow(it){let label={film:'Film',serie:'Serie TV',anime:'Anime'}[it.type];return `<div class="item"><div class="poster">${it.type==='film'?'▣':'▤'}</div><div class="iteminfo"><b>${esc(it.title)}</b><span class="small">${label} · ${esc(it.platform)} · Media ${avg(it)}</span></div><button class="btn secondary" onclick="openDetail('${it.id}')">Apri</button></div>`}
+function openAdd(){addModal.classList.add('open');toggleEpisodeFields()}
+function openLog(){if(!db.items.length){toast('Aggiungi prima un contenuto');return}logItem.innerHTML=db.items.map(i=>`<option value="${i.id}">${esc(i.title)}</option>`).join('');logDate.value=new Date().toLocaleDateString('sv');updateLogEpisodes();logModal.classList.add('open')}
+function closeModal(id){document.getElementById(id).classList.remove('open')}
+function toggleEpisodeFields(){episodeFields.style.display=['serie','anime'].includes(type.value)?'block':'none'}
+type.addEventListener('change',toggleEpisodeFields);
+function saveContent(){let titleVal=title.value.trim(),t=type.value,p=platform.value;if(!titleVal){toast('Inserisci un titolo');return}let seasons=[];if(['serie','anime'].includes(t)){let nums=episodes.value.split(',').map(x=>parseInt(x.trim(),10));if(!nums.length||nums.some(x=>!Number.isInteger(x)||x<1||x>100)){toast('Controlla gli episodi per stagione');return}seasons=nums.map(n=>({ratings:Array(n).fill(null),watched:Array(n).fill(false)}))}
+ db.items.push({id:uid(),title:titleVal,type:t,platform:p,duration:Number(duration.value)||0,seasons,created:new Date().toISOString()});persist();closeModal('addModal');title.value='';duration.value='';toast('Contenuto aggiunto')}
+function openDetail(id){let it=db.items.find(x=>x.id===id);if(!it)return;let html=`<div class="row"><div><h2>${esc(it.title)}</h2><div class="small">${esc(it.platform)} · Media ${avg(it)}</div></div><button class="close" onclick="closeModal('detailModal')">Chiudi</button></div>`;
+ if(it.seasons.length){html+='<h3>Valutazioni per stagione</h3><div class="season-wrap"><div class="seasons">'+it.seasons.map((s,si)=>`<div class="season"><div class="season-title">STAG. ${si+1}</div>${s.ratings.map((v,ei)=>`<button class="episode ${v===null?'unrated':''}" style="background:${color(v)}" title="Episodio ${ei+1}" onclick="rate('${it.id}',${si},${ei})">${v===null?(s.watched[ei]?'?':'·'):v.toFixed(1)}</button>`).join('')}<div class="small" style="text-align:center;margin-top:4px">Media ${seasonAvg(s)}</div></div>`).join('')+'</div></div><div class="small">Tocca un quadratino per assegnare o modificare il voto. Il grigio indica episodio non valutato; ? indica episodio visto in attesa di voto.</div><div class="actions"><button class="btn secondary" onclick="addSeason(\''+it.id+'\')">＋ Aggiungi stagione</button></div>'}
+ if(it.type==='film')html+=`<div class="actions"><button class="btn" onclick="rate('${it.id}')">Vota il film</button></div>`;
+ html+=`<div class="actions"><button class="btn danger" onclick="deleteItem('${it.id}')">Elimina contenuto</button></div>`;
+ let m=document.getElementById('detailModal');if(!m){m=document.createElement('div');m.id='detailModal';m.className='modal';m.innerHTML='<div class="sheet" id="detailSheet"></div>';document.body.appendChild(m)}detailSheet.innerHTML=html;m.classList.add('open')}
+function seasonAvg(s){let a=s.ratings.filter(v=>v!==null);return a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'—'}
+function rate(id,si,ei){currentRating={id,si,ei};let it=db.items.find(x=>x.id===id);let film=it.type==='film',old=film?it.vote??null:it.seasons[si].ratings[ei];rateEpisodeName.textContent=film?it.title:`${it.title} · Stagione ${si+1} · Episodio ${ei+1}`;ratingValue.value=old===null?'':old.toFixed(1);rateModal.classList.add('open');setTimeout(()=>ratingValue.focus(),180)}
+function saveRating(){let raw=ratingValue.value.trim().replace(',','.');if(!/^(?:[0-9]|10)(?:\.[0-9])?$/.test(raw)){toast('Inserisci un voto da 1.0 a 10.0 con una cifra decimale');return}let v=Number(raw);if(v<1){toast('Il minimo è 1.0');return}if(v>10){toast('Il massimo è 10.0');return}let {id,si,ei}=currentRating,it=db.items.find(x=>x.id===id);if(it.type==='film'){it.vote=v;it.watched=true}else{it.seasons[si].ratings[ei]=v;it.seasons[si].watched[ei]=true}persist();if(document.querySelector('#detailModal.open'))openDetail(id);closeModal('rateModal');toast('Voto salvato');nextRate()}
+function skipRating(){closeModal('rateModal');toast('Potrai valutare più tardi');nextRate()}
+function saveLog(){let it=db.items.find(i=>i.id===logItem.value);if(!it)return;let view={id:uid(),itemId:it.id,date:logDate.value||new Date().toISOString().slice(0,10),duration:Number(logDuration.value)||0};if(it.seasons.length){let si=Number(logSeason.value),ei=Number(logEpisode.value);it.seasons[si].watched[ei]=true;view.season=si+1;view.episode=ei+1}else if(it.type==='film')it.watched=true;db.views.push(view);persist();closeModal('logModal');toast('Visione registrata');if(view.season)rate(it.id,view.season-1,view.episode-1);else if(it.type==='film')rate(it.id)}
+function updateLogEpisodes(){let it=db.items.find(i=>i.id===logItem.value);logEpisodeFields.style.display=it&&it.seasons.length?'block':'none';if(!it||!it.seasons.length)return;logSeason.innerHTML=it.seasons.map((s,i)=>`<option value="${i}">Stagione ${i+1}</option>`).join('');updateEpisodeOptions()}
+function updateEpisodeOptions(){let it=db.items.find(i=>i.id===logItem.value),si=Number(logSeason.value);if(!it)return;logEpisode.innerHTML=it.seasons[si].ratings.map((v,i)=>`<option value="${i}">Episodio ${i+1}${it.seasons[si].watched[i]?' · già visto':''}</option>`).join('')}
+logItem.addEventListener('change',updateLogEpisodes);logSeason.addEventListener('change',updateEpisodeOptions);
+function addSeason(id){let it=db.items.find(x=>x.id===id),n=prompt('Quanti episodi ha la nuova stagione?'),count=parseInt(n,10);if(!Number.isInteger(count)||count<1||count>100)return;it.seasons.push({ratings:Array(count).fill(null),watched:Array(count).fill(false)});persist();openDetail(id)}
+function deleteItem(id){if(!confirm('Eliminare questo contenuto e tutte le sue valutazioni?'))return;db.items=db.items.filter(x=>x.id!==id);db.views=db.views.filter(v=>v.itemId!==id);persist();closeModal('detailModal');toast('Contenuto eliminato')}
+function exportData(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-watch-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function importData(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.items)||!Array.isArray(x.views))throw 0;if(!confirm('Sostituire l’archivio attuale con quello importato?'))return;db=x;persist();toast('Archivio importato')}catch(_){toast('File non valido o incompatibile')}};r.readAsText(f);e.target.value=''}
+function clearData(){if(confirm('Cancellare definitivamente tutti i contenuti e le valutazioni salvati in questo browser?')){db={items:[],views:[]};persist();toast('Archivio cancellato')}}
+function toast(s){let t=document.getElementById('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',2400)}
+const TK='mywatch-tmdb';let found=[],pick=null,queue=[],timer,seq=0;
+apiKey.value=localStorage.getItem(TK)||'';
+function saveKey(){localStorage.setItem(TK,apiKey.value.trim());toast('Chiave salvata')}
+async function tmdb(path,extra=''){let r=await fetch(`https://api.themoviedb.org/3/${path}?api_key=${encodeURIComponent(localStorage.getItem(TK)||'')}&language=it-IT${extra}`);if(!r.ok)throw r.status;return r.json()}
+q.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(search,400)});
+async function search(){let s=q.value.trim(),n=++seq;if(s.length<2){results.innerHTML='';return}
+ if(!localStorage.getItem(TK)){results.innerHTML='<div class="small">Prima inserisci la chiave TMDB in Impostazioni.</div>';return}
+ try{let d=await tmdb('search/multi','&query='+encodeURIComponent(s));if(n!==seq)return;found=d.results.filter(x=>x.media_type==='movie'||x.media_type==='tv').slice(0,8);
+ results.innerHTML=found.map((x,i)=>`<div class="item">${x.poster_path?`<img src="https://image.tmdb.org/t/p/w92${x.poster_path}" alt="">`:'<div class="poster">▤</div>'}<div class="iteminfo"><b>${esc(x.title||x.name)}</b><span class="small">${kind(x)==='film'?'Film':kind(x)==='anime'?'Anime':'Serie TV'} · ${esc((x.release_date||x.first_air_date||'').slice(0,4))}</span></div><button class="btn secondary" onclick="choose(${i})">Visto</button></div>`).join('')||'<div class="small">Nessun risultato.</div>'
+ }catch(e){results.innerHTML=`<div class="small">${e===401?'Chiave TMDB non valida.':'Ricerca non riuscita: controlla la connessione.'}</div>`}}
+function kind(x){return x.media_type==='movie'?'film':(x.genre_ids||[]).includes(16)&&x.original_language==='ja'?'anime':'serie'}
+async function choose(i){let x=found[i],t=kind(x),it=db.items.find(a=>a.tmdb===x.id&&(a.type==='film')===(t==='film'));
+ try{if(!it){let d=await tmdb((t==='film'?'movie/':'tv/')+x.id);it={id:uid(),tmdb:x.id,title:x.title||x.name,type:t,platform:'Altro',duration:t==='film'?d.runtime||0:d.episode_run_time?.[0]||(t==='anime'?24:45),created:new Date().toISOString(),seasons:t==='film'?[]:d.seasons.filter(s=>s.season_number>0&&s.episode_count>0).map(s=>({ratings:Array(s.episode_count).fill(null),watched:Array(s.episode_count).fill(false)}))}}}catch(e){toast('Caricamento non riuscito');return}
+ pick=it;if(t==='film'){keep();it.watched=true;log(it);persist();rate(it.id);return}
+ if(!it.seasons.length){toast('Nessun episodio disponibile');return}
+ pickTitle.textContent=it.title;pickBody.innerHTML=it.seasons.map((s,si)=>`<div class="row" style="margin:14px 0 8px"><b>Stagione ${si+1}</b><button class="close" onclick="allSeason(${si})">Tutta</button></div>`+s.watched.map((w,ei)=>`<button class="ep" data-s="${si}" data-e="${ei}" ${w?'disabled':''} onclick="this.classList.toggle('on')">${ei+1}</button>`).join('')).join('');pickModal.classList.add('open')}
+function allSeason(si){pickBody.querySelectorAll(`.ep[data-s="${si}"]:not(:disabled)`).forEach(b=>b.classList.add('on'))}
+function keep(){if(!db.items.includes(pick))db.items.push(pick)}
+function log(it,season,episode){db.views.push({id:uid(),itemId:it.id,date:new Date().toLocaleDateString('sv'),duration:it.duration||0,season,episode})}
+function savePick(){let on=[...pickBody.querySelectorAll('.ep.on')];if(!on.length){toast('Seleziona almeno un episodio');return}keep();queue=on.map(b=>[pick.id,+b.dataset.s,+b.dataset.e]);queue.forEach(([,s,e])=>{pick.seasons[s].watched[e]=true;log(pick,s+1,e+1)});persist();closeModal('pickModal');nextRate()}
+let touring=false;
+function nextRate(){let n=queue.shift();if(n){rate(...n);if(touring)rateEpisodeName.textContent+=` (ancora ${queue.length+1})`}else if(touring){touring=false;localStorage.removeItem('mywatch-tour')}}
+function startTour(){queue=pending().map(e=>e.season?[e.item.id,e.season-1,e.episode-1]:[e.item.id]);touring=queue.length>0;if(touring)nextRate()}
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const isoDate=d=>{let[m,g,a]=d.split('/');return `20${a}-${m.padStart(2,'0')}-${g.padStart(2,'0')}`};
+let importing=false;
+async function importNetflix(ev){let f=ev.target.files[0];ev.target.value='';if(!f||importing)return;
+ if(!localStorage.getItem(TK)){toast('Salva prima la chiave TMDB');return}
+ let rows=(await f.text()).split(/\r?\n/).slice(1).map(l=>l.match(/^"(.*)","(.*)"$/)).filter(Boolean).map(m=>({title:m[1].replace(/""/g,'"'),date:isoDate(m[2])}));
+ if(!rows.length){impLog.textContent='File non riconosciuto.';return}
+ importing=true;let groups={},missed=[],added=0,done=0;
+ rows.forEach(r=>{let p=r.title.split(': '),k=p.length>1?p[0]:r.title;(groups[k]=groups[k]||[]).push(r)});
+ let total=Object.keys(groups).length;
+ for(let [name,list] of Object.entries(groups)){impLog.textContent=`Importo ${++done} di ${total}: ${name}`;
+  try{let rest=list;if(list.some(r=>r.title.includes(': '))){let res=await importShow(name,list);rest=res.rest;added+=res.added}
+   for(let r of rest){if(await importFilm(r))added++;else missed.push(r.title)}}
+  catch(e){missed.push(...list.map(r=>r.title))}
+  persist()}
+ importing=false;localStorage.setItem('mywatch-tour','1');startTour();
+ impLog.innerHTML=`Finito: ${added} nuove visioni. Non riconosciute: ${missed.length}.`+(missed.length?'<br><br>'+missed.map(esc).join('<br>'):'')}
+async function importShow(name,list){let x=(await tmdb('search/tv','&query='+encodeURIComponent(name))).results[0];if(!x)return{rest:list,added:0};
+ let d=await tmdb('tv/'+x.id),ss=d.seasons.filter(s=>s.season_number>0&&s.episode_count>0),names={};
+ for(let si=0;si<ss.length;si++){let s=await tmdb(`tv/${x.id}/season/${ss[si].season_number}`);s.episodes.forEach((e,ei)=>{if(ei<ss[si].episode_count&&!/^episodio \d+$/i.test(e.name))(names[norm(e.name)]=names[norm(e.name)]||[]).push([si,ei])})}
+ let it=db.items.find(a=>a.tmdb===x.id&&a.type!=='film'),rest=[],added=0;
+ for(let r of list){let p=r.title.split(': '),hit;
+  for(let i=1;i<p.length&&!hit;i++)hit=names[norm(p.slice(i).join(': '))];
+  let num=r.title.match(/(?:Stagione|Parte|Season) (\d+)/i);num=num?+num[1]-1:null;
+  let ep=r.title.match(/: Episodio (\d+)$/i);
+  if(!hit&&ep){let si=num??(ss.length===1?0:null);if(si!==null&&ss[si]&&+ep[1]<=ss[si].episode_count)hit=[[si,ep[1]-1]]}
+  if(!hit){rest.push(r);continue}
+  let [si,ei]=hit.find(h=>h[0]===num)||hit[0];
+  if(!it){it={id:uid(),tmdb:x.id,title:x.name,type:kind({...x,media_type:'tv'}),platform:'Netflix',duration:d.episode_run_time?.[0]||24,created:new Date().toISOString(),seasons:ss.map(s=>({ratings:Array(s.episode_count).fill(null),watched:Array(s.episode_count).fill(false)}))};db.items.push(it)}
+  let s=it.seasons[si];if(!s||ei>=s.watched.length){rest.push(r);continue}
+  if(!s.watched[ei]){s.watched[ei]=true;db.views.push({id:uid(),itemId:it.id,date:r.date,duration:it.duration,season:si+1,episode:ei+1});added++}}
+ db.views.sort((a,b)=>a.date.localeCompare(b.date));return{rest,added}}
+async function importFilm(r){let res=(await tmdb('search/movie','&query='+encodeURIComponent(r.title))).results;
+ let x=res.find(m=>norm(m.title)===norm(r.title)||norm(m.original_title)===norm(r.title));if(!x)return false;
+ if(db.items.some(a=>a.tmdb===x.id&&a.type==='film'))return true;
+ let d=await tmdb('movie/'+x.id),it={id:uid(),tmdb:x.id,title:x.title,type:'film',platform:'Netflix',duration:d.runtime||0,watched:true,seasons:[],created:new Date().toISOString()};
+ db.items.push(it);db.views.push({id:uid(),itemId:it.id,date:r.date,duration:it.duration});db.views.sort((a,b)=>a.date.localeCompare(b.date));return true}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById(b.dataset.tab).classList.add('active')}));
+render();
+if(localStorage.getItem('mywatch-tour'))startTour();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body></html>
