@@ -95,14 +95,14 @@ function persist(){localStorage.setItem(KEY,JSON.stringify(db));render()}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function allEpisodes(){let a=[];db.items.forEach(it=>(it.seasons||[]).forEach((s,si)=>s.ratings.forEach((v,ei)=>a.push({item:it,season:si+1,episode:ei+1,vote:v,watched:s.watched[ei]}))));return a}
-function films(){return db.items.filter(i=>i.type==='film').map(i=>({item:i,season:0,episode:0,vote:i.vote??null,watched:!!i.watched}))}
-function pending(){return allEpisodes().concat(films()).filter(e=>e.watched&&e.vote===null)}
+function filmList(){return db.items.filter(i=>i.type==='film').map(i=>({item:i,season:0,episode:0,vote:i.vote??null,watched:!!i.watched}))}
+function pending(){return allEpisodes().concat(filmList()).filter(e=>e.watched&&e.vote===null)}
 function where(e){return e.season?`Stagione ${e.season} · Episodio ${e.episode}`:'Film'}
 function color(v){return v===null?'#454957':v<4?'#e15b62':v<6?'#e6bf50':v<=8.5?'#62bd83':'#61bce9'}
 function avg(it){if(it.type==='film')return it.vote==null?'—':it.vote.toFixed(1);let vals=(it.seasons||[]).flatMap(s=>s.ratings).filter(v=>v!==null);return vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1):'—'}
 function render(){
  let films=db.items.filter(x=>x.type==='film').length,series=db.items.filter(x=>x.type==='serie').length,anime=db.items.filter(x=>x.type==='anime').length;
- let eps=allEpisodes(),rated=eps.filter(e=>e.vote!==null),all=rated.concat(films().filter(e=>e.vote!==null)),mins=db.views.reduce((n,v)=>n+(Number(v.duration)||0),0);
+ let eps=allEpisodes(),rated=eps.filter(e=>e.vote!==null),all=rated.concat(filmList().filter(e=>e.vote!==null)),mins=db.views.reduce((n,v)=>n+(Number(v.duration)||0),0);
  filmCount.textContent=films;seriesCount.textContent=series;animeCount.textContent=anime;hoursCount.textContent=(mins/60).toFixed(1)+'h';pendingCount.textContent=pending().length+' da votare';
  sFilms.textContent=films;sSeries.textContent=series+anime;sRated.textContent=rated.length;sAverage.textContent=all.length?(all.reduce((a,b)=>a+b.vote,0)/all.length).toFixed(1):'—';
  pendingList.innerHTML=pending().slice(0,8).map(p=>`<div class="item"><div class="poster">▶</div><div class="iteminfo"><b>${esc(p.item.title)}</b><span class="small">${where(p)}</span></div><button class="btn secondary" onclick="rate('${p.item.id}',${p.season-1},${p.episode-1})">Vota</button></div>`).join('')||'<div class="empty">Niente in attesa di voto.</div>';
