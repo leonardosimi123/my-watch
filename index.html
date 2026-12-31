@@ -37,6 +37,7 @@ nav button{background:none;border:0;color:var(--muted);font-size:11px;display:fl
 .item img{width:48px;height:72px;border-radius:8px;object-fit:cover}
 .season.axis{width:46px;position:sticky;left:0;z-index:2;background:var(--panel)}.axis .episode{background:transparent;color:var(--muted);opacity:1}
 .axis .epn{display:flex;align-items:center;justify-content:center;color:var(--text);font-size:14px}
+.clr{position:relative}.clr input{padding-right:44px!important}.clr input::-webkit-search-cancel-button{display:none}.clr button{position:absolute;right:6px;top:0;bottom:0;margin:auto;width:32px;height:32px;border:0;background:transparent;color:var(--muted);font-size:22px}
 </style>
 </head>
 <body>
@@ -54,7 +55,7 @@ nav button{background:none;border:0;color:var(--muted);font-size:11px;display:fl
 <div class="note">Nota trasparente: questa versione non legge automaticamente le altre app. iOS non permette a un normale sito di vedere cosa riproducono Netflix, Prime Video o Sky Go. Puoi registrare la visione qui e importare file di cronologia quando disponibili. Non inserire mai le password delle piattaforme.</div>
 </section>
 <section id="library" class="view">
-<h1>La tua libreria</h1><div class="muted">Il tuo archivio personale.</div><div class="actions"><button class="btn" onclick="openAdd()">＋ Aggiungi contenuto</button><button class="btn secondary" onclick="openLog()">＋ Registra visione</button></div>
+<h1>La tua libreria</h1><div class="muted">Il tuo archivio personale.</div><div class="actions"><button class="btn" style="width:100%" onclick="openLog()">＋ Registra visione</button></div>
 <input class="search" id="searchBox" placeholder="Cerca nella libreria…" oninput="renderLibrary()">
 <div class="inline"><select id="filterType" onchange="renderLibrary()"><option value="">Tutti i tipi</option><option value="film">Film</option><option value="serie">Serie TV</option><option value="anime">Anime</option></select><select id="filterPlatform" onchange="renderLibrary()"><option value="">Tutte le piattaforme</option><option>Netflix</option><option>Prime Video</option><option>Sky Go</option><option>Altro</option></select></div>
 <div id="libraryList"></div>
@@ -68,7 +69,7 @@ nav button{background:none;border:0;color:var(--muted);font-size:11px;display:fl
 <section id="settings" class="view">
 <h1>Impostazioni</h1>
 <div class="card" style="margin-bottom:12px"><h3>Ricerca titoli (TMDB)</h3><input id="apiKey" placeholder="Incolla la tua API Key" autocomplete="off" autocapitalize="off"><button class="btn" onclick="saveKey()">Salva chiave</button><p class="small">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>
-<div class="card" style="margin-bottom:12px"><h3>Immagini</h3><button class="btn" onclick="retryImages()">Scarica immagini</button><p class="small" id="imgLog"></p><h3>Importa da Prime Video</h3><input type="file" accept=".csv,text/csv" onchange="importPrime(event)"><div id="primeLog" class="small"></div><h3>Importa da Netflix</h3><p class="small">Scegli NetflixViewingHistory.csv. Tieni l'app aperta finché non finisce.</p><input type="file" accept=".csv,text/csv" onchange="importNetflix(event)"><div id="impLog" class="small"></div><div id="missBox" style="display:none"><h3 id="missTitle"></h3><button class="btn" onclick="copyMissed()">Copia elenco</button><button class="btn" onclick="autoFix()">Sistema automaticamente</button><p class="small" id="fixLog"></p><div id="missGroups"></div><textarea id="missText" rows="10" readonly style="width:100%;margin-top:8px"></textarea></div></div>
+<div class="card" style="margin-bottom:12px"><h3>Immagini</h3><button class="btn" onclick="retryImages()">Scarica immagini</button><p class="small" id="imgLog"></p><h3>Importa da Prime Video</h3><input type="file" accept=".csv,text/csv" onchange="importPrime(event)"><div id="primeLog" class="small"></div><h3>Importa da Netflix</h3><p class="small">Scegli NetflixViewingHistory.csv. Tieni l'app aperta finché non finisce.</p><input type="file" accept=".csv,text/csv" onchange="importNetflix(event)"><div id="impLog" class="small"></div><div id="missBox" style="display:none"><h3 id="missTitle"></h3><button class="btn" onclick="copyMissed()">Copia elenco</button><button class="btn" onclick="autoFix()">Sistema automaticamente</button><p class="small" id="fixLog"></p><div id="doneGroups"></div><div id="missGroups"></div><textarea id="missText" rows="10" readonly style="width:100%;margin-top:8px"></textarea></div></div>
 <div class="card"><h3>Archivio e privacy</h3><p class="muted">I dati sono salvati localmente nel browser di questo dispositivo. Non vengono caricati su un server da questa app.</p><div class="actions"><button class="btn secondary" onclick="exportData()">Esporta backup</button><button class="btn secondary" onclick="document.getElementById('importFile').click()">Importa backup</button><input id="importFile" type="file" accept="application/json" style="display:none" onchange="importData(event)"></div></div>
 <div class="card" style="margin-top:12px"><h3>Importazione cronologie</h3><p class="muted">Puoi importare un backup JSON creato da My Watch. L'importazione diretta dei dati Netflix, Prime Video o Sky Go richiede un convertitore specifico, da aggiungere dopo aver verificato il formato dei file esportati.</p></div>
 <div class="card" style="margin-top:12px"><h3>Piattaforme previste</h3><p class="muted">Netflix · Prime Video · Sky Go</p><p class="small">Nessuna connessione è attiva in questa versione. Le API e i metodi di esportazione ufficiali verranno integrati soltanto dove consentito e tecnicamente possibile.</p></div>
@@ -146,7 +147,7 @@ const TK='mywatch-tmdb';let found=[],pick=null,queue=[],timer,seq=0;
 apiKey.value=localStorage.getItem(TK)||'';
 function saveKey(){localStorage.setItem(TK,apiKey.value.trim());toast('Chiave salvata');loadPosters()}
 async function tmdb(path,extra='',lang='it-IT'){let r=await fetch(`https://api.themoviedb.org/3/${path}?api_key=${encodeURIComponent(localStorage.getItem(TK)||'')}&language=${lang}${extra}`);if(!r.ok)throw r.status;return r.json()}
-q.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(search,400)});
+q.addEventListener('input',()=>{if(q.value!==missActive)missActive=null;clearTimeout(timer);timer=setTimeout(search,400)});
 async function search(){let s=q.value.trim(),n=++seq;if(s.length<2){results.innerHTML='';return}
  if(!localStorage.getItem(TK)){results.innerHTML='<div class="small">Prima inserisci la chiave TMDB in Impostazioni.</div>';return}
  try{let d=await tmdb('search/multi','&query='+encodeURIComponent(s));if(n!==seq)return;found=d.results.filter(x=>x.media_type==='movie'||x.media_type==='tv').slice(0,8);
@@ -155,13 +156,13 @@ async function search(){let s=q.value.trim(),n=++seq;if(s.length<2){results.inne
 function kind(x){return x.media_type==='movie'?'film':(x.genre_ids||[]).includes(16)&&x.original_language==='ja'?'anime':'serie'}
 async function choose(i){let x=found[i],t=kind(x),it=db.items.find(a=>a.tmdb===x.id&&(a.type==='film')===(t==='film'));
  try{if(!it){let d=await tmdb((t==='film'?'movie/':'tv/')+x.id);it={id:uid(),tmdb:x.id,title:x.title||x.name,type:t,platform:missNames.includes(q.value)?'Netflix':'Altro',duration:t==='film'?d.runtime||0:d.episode_run_time?.[0]||(t==='anime'?24:45),created:new Date().toISOString(),seasons:t==='film'?[]:d.seasons.filter(s=>s.season_number>0&&s.episode_count>0).map(s=>({ratings:Array(s.episode_count).fill(null),watched:Array(s.episode_count).fill(false)}))}}}catch(e){toast('Caricamento non riuscito');return}
- pick=it;if(t==='film'){keep();it.watched=true;log(it);persist();loadPosters();rate(it.id);return}
+ pick=it;if(t==='film'){keep();it.watched=true;log(it);persist();loadPosters();if(missActive){resolveGroup(missActive);missActive=null}rate(it.id);return}
  if(!it.seasons.length){toast('Nessun episodio disponibile');return}
  pickTitle.textContent=it.title;pickBody.innerHTML=it.seasons.map((s,si)=>`<div class="row" style="margin:14px 0 8px"><b>Stagione ${si+1}</b><button class="close" onclick="allSeason(${si})">Tutta</button></div>`+s.watched.map((w,ei)=>`<button class="ep" data-s="${si}" data-e="${ei}" ${w?'disabled':''} onclick="this.classList.toggle('on')">${ei+1}</button>`).join('')).join('');pickModal.classList.add('open')}
 function allSeason(si){pickBody.querySelectorAll(`.ep[data-s="${si}"]:not(:disabled)`).forEach(b=>b.classList.add('on'))}
 function keep(){if(!db.items.includes(pick))db.items.push(pick)}
 function log(it,season,episode){db.views.push({id:uid(),itemId:it.id,date:new Date().toLocaleDateString('sv'),duration:it.duration||0,season,episode})}
-function savePick(){let on=[...pickBody.querySelectorAll('.ep.on')];if(!on.length){toast('Seleziona almeno un episodio');return}keep();queue=on.map(b=>[pick.id,+b.dataset.s,+b.dataset.e]);queue.forEach(([,s,e])=>{pick.seasons[s].watched[e]=true;log(pick,s+1,e+1)});persist();loadPosters();closeModal('pickModal');nextRate()}
+function savePick(){let on=[...pickBody.querySelectorAll('.ep.on')];if(!on.length){toast('Seleziona almeno un episodio');return}keep();queue=on.map(b=>[pick.id,+b.dataset.s,+b.dataset.e]);queue.forEach(([,s,e])=>{pick.seasons[s].watched[e]=true;log(pick,s+1,e+1)});persist();loadPosters();if(missActive){resolveGroup(missActive);missActive=null}closeModal('pickModal');nextRate()}
 let touring=false;
 function nextRate(){let n=queue.shift();if(n){rate(...n);if(touring)rateEpisodeName.textContent+=` (ancora ${queue.length+1})`}else if(touring){touring=false;localStorage.removeItem('mywatch-tour')}}
 function startTour(){queue=pending().map(e=>e.season?[e.item.id,e.season-1,e.episode-1]:[e.item.id]);touring=queue.length>0;if(touring)nextRate()}
@@ -181,7 +182,7 @@ async function importNetflix(ev){let f=ev.target.files[0];ev.target.value='';if(
   catch(e){missed.push(...list.map(r=>r.title))}
   persist()}
  importing=false;loadPosters();localStorage.setItem('mywatch-tour','1');startTour();
- localStorage.setItem('mywatch-missed',JSON.stringify(missed));
+ missed=missed.filter(t=>!(db.fixed||[]).includes(t));localStorage.setItem('mywatch-missed',JSON.stringify(missed));
  impLog.textContent=`Finito: ${added} nuove visioni. Non riconosciute: ${missed.length}.`;showMissed()}
 async function importShow(name,list){let x=(await tmdb('search/tv','&query='+encodeURIComponent(name))).results[0];if(!x)return{rest:list,added:0};
  let d=await tmdb('tv/'+x.id),ss=d.seasons.filter(s=>s.season_number>0&&s.episode_count>0),names={};
@@ -210,12 +211,12 @@ const IMG='https://image.tmdb.org/t/p/';const cache={};
 function cached(p){return cache[p]||(cache[p]=tmdb(p).catch(e=>{delete cache[p];throw e}))}
 function thumb(it){return it.poster?`<img src="${IMG}w154${it.poster}" alt="" loading="lazy">`:`<div class="poster">${it.type==='film'?'▣':'▤'}</div>`}
 let loadingPosters=false;
-async function loadPosters(){if(loadingPosters)return;if(!localStorage.getItem(TK)){imgLog.textContent='Versione 15. Manca la chiave TMDB.';return}loadingPosters=true;
+async function loadPosters(){if(loadingPosters)return;if(!localStorage.getItem(TK)){imgLog.textContent='Versione 16. Manca la chiave TMDB.';return}loadingPosters=true;
  let todo=db.items.filter(i=>i.tmdb&&!i.poster),n=0,ok=0,err='';
  for(let it of todo){try{let d=await cached((it.type==='film'?'movie/':'tv/')+it.tmdb);it.poster=d.poster_path||null;if(it.poster)ok++}catch(e){err=String(e.message||e)}
   if(++n%10===0){persist();imgLog.textContent=`Scarico ${n} di ${todo.length}…`}}
  loadingPosters=false;if(n)persist();let have=db.items.filter(i=>i.poster).length;
- imgLog.textContent=`Versione 15. Locandine: ${have} di ${db.items.length} titoli.`+(err?' Ultimo errore: '+err:'')}
+ imgLog.textContent=`Versione 16. Locandine: ${have} di ${db.items.length} titoli.`+(err?' Ultimo errore: '+err:'')}
 function retryImages(){loadPosters()}
 let infoSeq=0;
 async function showInfo(id,si,ei){let n=++infoSeq;rateInfo.innerHTML='';let it=db.items.find(i=>i.id===id);if(!it||!it.tmdb||!localStorage.getItem(TK))return;
@@ -224,10 +225,15 @@ async function showInfo(id,si,ei){let n=++infoSeq;rateInfo.innerHTML='';let it=d
  if(n!==infoSeq)return;
  rateInfo.innerHTML=(img?`<img src="${IMG}w500${img}" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin:8px 0">`:'')+(it.type!=='film'&&e.name?`<b>${esc(e.name)}</b>`:'')+(e.overview?`<p class="small">${esc(e.overview.slice(0,220))}${e.overview.length>220?'…':''}</p>`:'')}catch(e){}}
 const baseRate=rate;rate=function(id,si,ei){baseRate(id,si,ei);showInfo(id,si,ei)};
-function showMissed(){let m=JSON.parse(localStorage.getItem('mywatch-missed')||'[]');missBox.style.display=m.length?'block':'none';missTitle.textContent=`Non riconosciuti (${m.length})`;missText.value=m.join('\n');let g={};m.forEach(t=>{let k=t.split(': ')[0].trim();if(k)g[k]=(g[k]||0)+1});missNames=Object.keys(g);
- missGroups.innerHTML=missNames.map((k,i)=>`<div class="item"><div class="iteminfo"><b>${esc(k)}</b><span class="small">${g[k]} da sistemare</span></div><button class="btn secondary" onclick="findMissed(${i})">Segna</button></div>`).join('')}
+function showMissed(){let m=JSON.parse(localStorage.getItem('mywatch-missed')||'[]');missBox.style.display=m.length?'block':'none';missTitle.textContent=`Non riconosciuti (${m.length})`;missText.value=m.join('\n');let g={};m.forEach(t=>{let k=t.split(': ')[0].trim();if(k)g[k]=(g[k]||0)+1});missNames=Object.keys(g);let dn=db.resolved||[];doneGroups.innerHTML=dn.length?`<details><summary>Riconosciuti a mano (${dn.length})</summary><p class="small">${dn.map(esc).join('<br>')}</p></details>`:'';
+ missBox.style.display=m.length||dn.length?'block':'none';
+ missGroups.innerHTML=missNames.map((k,i)=>`<div class="item"><div class="iteminfo"><b>${esc(k)}</b><span class="small">${g[k]} da sistemare</span></div><button class="btn secondary" onclick="findMissed(${i})">Segna</button><button class="btn secondary" onclick="markDone(${i})">✓ Fatto</button></div>`).join('')}
 let missNames=[];
-function findMissed(i){document.querySelector('nav button').click();q.value=missNames[i];search();q.scrollIntoView({block:'center'})}
+let missActive=null;
+function resolveGroup(name){let m=JSON.parse(localStorage.getItem('mywatch-missed')||'[]'),out=m.filter(t=>t.split(': ')[0].trim()===name);if(!out.length)return;
+ db.fixed=(db.fixed||[]).concat(out);db.resolved=(db.resolved||[]).concat(name);localStorage.setItem('mywatch-missed',JSON.stringify(m.filter(t=>!out.includes(t))));persist();showMissed()}
+function markDone(i){resolveGroup(missNames[i]);toast('Spostato nei riconosciuti')}
+function findMissed(i){missActive=missNames[i];document.querySelector('nav button').click();q.value=missNames[i];search();q.parentNode.querySelector('button').hidden=false;q.scrollIntoView({block:'center'})}
 async function copyMissed(){try{await navigator.clipboard.writeText(missText.value);toast('Elenco copiato')}catch(e){missText.select();toast('Tieni premuto sul testo e copia')}}
 showMissed();
 function notSeen(){let{id,si,ei}=currentRating,it=db.items.find(x=>x.id===id);if(!it)return;
@@ -291,6 +297,8 @@ async function autoFix(){if(importing)return;if(!localStorage.getItem(TK)){toast
   catch(e){left.push(t)}}
  db.views.sort((a,b)=>a.date.localeCompare(b.date));persist();importing=false;localStorage.setItem('mywatch-missed',JSON.stringify(left));showMissed();loadPosters();
  fixLog.textContent=`Aggiunti: ${added}. Rimasti: ${left.length}.`;toast(`Aggiunti ${added}, rimasti ${left.length}`)}
+for(let inp of [q,searchBox]){let w=document.createElement('div');w.className='clr';w.style.marginBottom=getComputedStyle(inp).marginBottom;inp.style.marginBottom='0';inp.before(w);w.append(inp);let b=document.createElement('button');b.textContent='×';b.setAttribute('aria-label','Cancella');b.hidden=true;w.append(b);
+ inp.addEventListener('input',()=>b.hidden=!inp.value);b.onclick=()=>{inp.value='';inp.dispatchEvent(new Event('input'));inp.focus()}}
 render();
 loadPosters();
 if(localStorage.getItem('mywatch-tour'))startTour();
