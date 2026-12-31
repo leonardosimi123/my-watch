@@ -27,7 +27,7 @@ nav button{background:none;border:0;color:var(--muted);font-size:11px;display:fl
 .empty{padding:22px;text-align:center;background:var(--panel);border:1px dashed var(--line);border-radius:15px;color:var(--muted);line-height:1.5}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;z-index:20}.modal.open{display:flex}.sheet{background:var(--panel);border-radius:22px 22px 0 0;padding:22px 18px calc(24px + env(safe-area-inset-bottom));width:100%;max-height:90vh;overflow:auto;border-top:1px solid var(--line)}.sheet h2{margin:0 0 18px}.close{background:var(--panel2);border:0;color:var(--text);border-radius:9px;padding:8px 11px}
 .rating-input{font-size:28px;text-align:center;font-weight:800;letter-spacing:1px}.note{background:#252333;border:1px solid #39334e;border-radius:13px;padding:12px;color:#d5d0ee;font-size:12px;line-height:1.45;margin-top:14px}
-#rateModal{z-index:25}
+#rateModal,#pickModal{z-index:25}
 .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#343044;padding:10px 15px;border-radius:20px;display:none;z-index:30;font-size:13px}
 .pill{display:inline-block;background:var(--panel2);border:1px solid var(--line);padding:6px 9px;border-radius:20px;font-size:11px;color:var(--muted)}
 .search{margin:12px 0}.bar{height:8px;background:#30333e;border-radius:20px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--purple)}
@@ -89,7 +89,7 @@ nav button{background:none;border:0;color:var(--muted);font-size:11px;display:fl
 <label>Data visione</label><input id="logDate" type="date"><label>Durata vista in minuti (facoltativa)</label><input id="logDuration" type="number" min="1" placeholder="Es. 48">
 <div class="actions"><button class="btn" onclick="saveLog()">Registra visione</button></div></div></div>
 <div class="modal" id="rateModal"><div class="sheet"><div class="row"><h2>Il tuo voto</h2><button class="close" onclick="queue=[];touring=false;closeModal('rateModal')">Chiudi</button></div><div id="rateEpisodeName" class="muted"></div><div id="rateInfo"></div><label style="margin-top:18px">Voto da 1.0 a 10.0</label><input id="ratingValue" class="rating-input" inputmode="decimal" placeholder="8.5" maxlength="4"><div class="small">Scrivi direttamente il voto con una sola cifra decimale.</div><div class="actions"><button class="btn" onclick="saveRating()">Salva voto</button><button class="btn danger" onclick="notSeen()">Non l’ho visto</button><button class="btn secondary" onclick="skipRating()">Più tardi</button></div></div></div>
-<div class="modal" id="pickModal"><div class="sheet"><div class="row"><h2 id="pickTitle"></h2><button class="close" onclick="closeModal('pickModal')">Chiudi</button></div><div class="small">Tocca gli episodi che hai visto.</div><div id="pickBody"></div><div class="actions"><button class="btn" onclick="savePick()">Conferma e vota</button></div></div></div>
+<div class="modal" id="pickModal"><div class="sheet"><div class="row"><h2 id="pickTitle"></h2><button class="close" onclick="closeModal('pickModal')">Chiudi</button></div><div class="small">Tocca per selezionare o deselezionare gli episodi visti.</div><div id="pickBody"></div><div class="actions"><button class="btn" onclick="savePick()">Conferma</button></div></div></div>
 <div class="toast" id="toast"></div>
 <script>
 const KEY='mywatch-local-v2';let db=load();let currentRating=null;
@@ -100,7 +100,10 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function allEpisodes(){let a=[];db.items.forEach(it=>(it.seasons||[]).forEach((s,si)=>s.ratings.forEach((v,ei)=>a.push({item:it,season:si+1,episode:ei+1,vote:v,watched:s.watched[ei]}))));return a}
 function filmList(){return db.items.filter(i=>i.type==='film').map(i=>({item:i,season:0,episode:0,vote:i.vote??null,watched:!!i.watched}))}
 function pending(){return allEpisodes().concat(filmList()).filter(e=>e.watched&&e.vote===null)}
-function where(e){return e.season?`Stagione ${e.season} · Episodio ${e.episode}`:'Film'}
+function groups(it){let g=[];it.seasons.forEach((s,si)=>{if(s.hidden)return;if(s.join&&g.length)g[g.length-1].members.push(si);else g.push({name:s.name||`Stag. ${g.length+1}`,members:[si]})});return g}
+function pos(it,si,ei){for(let g of groups(it)){let n=0;for(let m of g.members){if(m===si)return{s:g.name,e:n+ei+1};n+=it.seasons[m].ratings.length}}}
+function setSeason(id,si,k,v){let it=db.items.find(x=>x.id===id);it.seasons[si][k]=typeof v==='string'?v.trim():v;persist();openDetail(id);editSeasons.open=true}
+function where(e){if(!e.season)return'Film';let p=pos(e.item,e.season-1,e.episode-1);return `${esc(p.s)} · Episodio ${p.e}`}
 function color(v){return v===null?'#454957':v<4?'#e15b62':v<6?'#e6bf50':v<=8.5?'#62bd83':'#61bce9'}
 function avg(it){if(it.type==='film')return it.vote==null?'—':it.vote.toFixed(1);let vals=(it.seasons||[]).flatMap(s=>s.ratings).filter(v=>v!==null);return vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1):'—'}
 function render(){
@@ -112,7 +115,7 @@ function render(){
  recentList.innerHTML=db.views.slice().reverse().slice(0,5).map(v=>{let it=db.items.find(i=>i.id===v.itemId);return it?`<div class="item">${thumb(it)}<div class="iteminfo"><b>${esc(it.title)}</b><span class="small">${esc(v.date||'')} · ${v.season?'Stagione '+v.season+' · Episodio '+v.episode:it.type}</span></div></div>`:''}).join('')||'<div class="empty">Le visioni registrate appariranno qui.</div>';
  renderLibrary();
  let counts={};db.items.forEach(i=>counts[i.platform]=(counts[i.platform]||0)+1);platformStats.innerHTML=Object.keys(counts).length?Object.entries(counts).map(([k,v])=>`<div class="row" style="padding:8px 0"><span>${esc(k)}</span><b>${v}</b></div>`).join(''):'Nessun dato ancora.';
- topRated.innerHTML=all.slice().sort((a,b)=>b.vote-a.vote).slice(0,5).map(e=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(e.item.title)}${e.season?` · S${e.season} E${e.episode}`:''}</span><b style="color:${color(e.vote)}">${e.vote.toFixed(1)}</b></div>`).join('')||'<div class="empty">Valuta film ed episodi per creare la tua classifica.</div>';
+ topRated.innerHTML=all.slice().sort((a,b)=>b.vote-a.vote).slice(0,5).map(e=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(e.item.title)}${e.season?` · ${where(e)}`:''}</span><b style="color:${color(e.vote)}">${e.vote.toFixed(1)}</b></div>`).join('')||'<div class="empty">Valuta film ed episodi per creare la tua classifica.</div>';
 }
 function renderLibrary(){let q=(searchBox.value||'').toLowerCase(),ft=filterType.value,fp=filterPlatform.value;let items=db.items.filter(i=>(!q||i.title.toLowerCase().includes(q))&&(!ft||i.type===ft)&&(!fp||i.platform===fp));libraryList.innerHTML=items.map(itemRow).join('')||'<div class="empty">Nessun contenuto trovato.</div>'}
 function itemRow(it){let label={film:'Film',serie:'Serie TV',anime:'Anime'}[it.type];return `<div class="item">${thumb(it)}<div class="iteminfo"><b>${esc(it.title)}</b><span class="small">${label} · ${esc(it.platform)} · Media ${avg(it)}</span></div><button class="btn secondary" onclick="openDetail('${it.id}')">Apri</button></div>`}
@@ -125,12 +128,13 @@ function saveContent(){let titleVal=title.value.trim(),t=type.value,p=platform.v
  db.items.push({id:uid(),title:titleVal,type:t,platform:p,duration:Number(duration.value)||0,seasons,created:new Date().toISOString()});persist();closeModal('addModal');title.value='';duration.value='';toast('Contenuto aggiunto')}
 function openDetail(id){let it=db.items.find(x=>x.id===id);if(!it)return;let html=`<div class="row"><div><h2>${esc(it.title)}</h2><div class="small">${esc(it.platform)} · Media ${avg(it)}</div></div><button class="close" onclick="closeModal('detailModal')">Chiudi</button></div>`;
  if(it.poster)html+=`<img src="${IMG}w342${it.poster}" alt="" style="width:110px;border-radius:10px;margin-top:8px">`;
- if(it.seasons.length){html+='<h3>Valutazioni per stagione</h3><div class="season-wrap"><div class="seasons">'+'<div class="season axis"><div class="season-title">EP.</div>'+Array.from({length:Math.max(...it.seasons.map(s=>s.ratings.length))},(_,i)=>`<div class="episode epn">${i+1}</div>`).join('')+'</div>'+it.seasons.map((s,si)=>`<div class="season"><div class="season-title">STAG. ${si+1}</div>${s.ratings.map((v,ei)=>`<button class="episode ${v===null?'unrated':''}" style="background:${color(v)}" title="Episodio ${ei+1}" onclick="rate('${it.id}',${si},${ei})">${v===null?(s.watched[ei]?'?':'·'):v.toFixed(1)}</button>`).join('')}<div class="small" style="text-align:center;margin-top:4px">Media ${seasonAvg(s)}</div></div>`).join('')+'</div></div><div class="small">Tocca un quadratino per assegnare o modificare il voto. Il grigio indica episodio non valutato; ? indica episodio visto in attesa di voto.</div><div class="actions"><button class="btn secondary" onclick="addSeason(\''+it.id+'\')">＋ Aggiungi stagione</button></div>'}
+ if(it.seasons.length){html+='<h3>Valutazioni per stagione</h3><div class="season-wrap"><div class="seasons">'+'<div class="season axis"><div class="season-title">EP.</div>'+Array.from({length:Math.max(0,...groups(it).map(g=>g.members.reduce((n,si)=>n+it.seasons[si].ratings.length,0)))},(_,i)=>`<div class="episode epn">${i+1}</div>`).join('')+'</div>'+groups(it).map(g=>{let n=0;return `<div class="season"><div class="season-title">${esc(g.name)}</div>`+g.members.map(si=>it.seasons[si].ratings.map((v,ei)=>`<button class="episode ${v===null?'unrated':''}" style="background:${color(v)}" title="Episodio ${++n}" onclick="rate('${it.id}',${si},${ei})">${v===null?(it.seasons[si].watched[ei]?'?':'·'):v.toFixed(1)}</button>`).join('')).join('').replace(/<\/button><button/g,'</button><button')+`<div class="small" style="text-align:center;margin-top:4px">Media ${seasonAvg({ratings:g.members.flatMap(si=>it.seasons[si].ratings)})}</div></div>`}).join('')+'</div></div><div class="small">Tocca un quadratino per assegnare o modificare il voto. Il grigio indica episodio non valutato; ? indica episodio visto in attesa di voto.</div><div class="actions"><button class="btn secondary" onclick="openPick(db.items.find(x=>x.id===\''+it.id+'\'))">Segna episodi visti</button><button class="btn secondary" onclick="addSeason(\''+it.id+'\')">＋ Aggiungi stagione</button></div>'}
+ if(it.seasons.length)html+=`<details id="editSeasons" style="margin:10px 0"><summary>Modifica stagioni</summary>`+it.seasons.map((s,si)=>`<div style="margin-top:12px"><div class="small">Blocco ${si+1} · ${s.ratings.length} episodi</div>${s.hidden?`<button class="btn secondary" onclick="restoreSeason('${it.id}',${si})">Ripristina</button>`:`<button class="btn danger" onclick="removeSeason('${it.id}',${si})">Elimina</button>`}${s.hidden||(s.join&&si)?'':`<input value="${esc(s.name||'').replace(/"/g,'&quot;')}" placeholder="Nome stagione" onchange="setSeason('${it.id}',${si},'name',this.value)">`}${si&&!s.hidden?`<label class="small"><input type="checkbox" style="width:auto" ${s.join?'checked':''} onchange="setSeason('${it.id}',${si},'join',this.checked)"> Unisci alla stagione precedente</label>`:''}</div>`).join('')+'</details>';
  if(it.type==='film')html+=`<div class="actions"><button class="btn" onclick="rate('${it.id}')">Vota il film</button></div>`;
  html+=`<div class="actions"><button class="btn danger" onclick="deleteItem('${it.id}')">Elimina contenuto</button></div>`;
  let m=document.getElementById('detailModal');if(!m){m=document.createElement('div');m.id='detailModal';m.className='modal';m.innerHTML='<div class="sheet" id="detailSheet"></div>';document.body.appendChild(m)}detailSheet.innerHTML=html;m.classList.add('open');}
 function seasonAvg(s){let a=s.ratings.filter(v=>v!==null);return a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'—'}
-function rate(id,si,ei){currentRating={id,si,ei};let it=db.items.find(x=>x.id===id);let film=it.type==='film',old=film?it.vote??null:it.seasons[si].ratings[ei];rateEpisodeName.textContent=film?it.title:`${it.title} · Stagione ${si+1} · Episodio ${ei+1}`;ratingValue.value=old===null?'':old.toFixed(1);rateModal.classList.add('open');setTimeout(()=>ratingValue.focus(),180)}
+function rate(id,si,ei){currentRating={id,si,ei};let it=db.items.find(x=>x.id===id);let film=it.type==='film',old=film?it.vote??null:it.seasons[si].ratings[ei];rateEpisodeName.textContent=film?it.title:`${it.title} · ${pos(it,si,ei).s} · Episodio ${pos(it,si,ei).e}`;ratingValue.value=old===null?'':old.toFixed(1);rateModal.classList.add('open');setTimeout(()=>ratingValue.focus(),180)}
 function saveRating(){let raw=ratingValue.value.trim().replace(',','.');if(!/^(?:[0-9]|10)(?:\.[0-9])?$/.test(raw)){toast('Inserisci un voto da 1.0 a 10.0 con una cifra decimale');return}let v=Number(raw);if(v<1){toast('Il minimo è 1.0');return}if(v>10){toast('Il massimo è 10.0');return}let {id,si,ei}=currentRating,it=db.items.find(x=>x.id===id);if(it.type==='film'){it.vote=v;it.watched=true}else{it.seasons[si].ratings[ei]=v;it.seasons[si].watched[ei]=true}persist();if(document.querySelector('#detailModal.open'))openDetail(id);closeModal('rateModal');toast('Voto salvato');nextRate()}
 function skipRating(){closeModal('rateModal');toast('Potrai valutare più tardi');nextRate()}
 function saveLog(){let it=db.items.find(i=>i.id===logItem.value);if(!it)return;let view={id:uid(),itemId:it.id,date:logDate.value||new Date().toISOString().slice(0,10),duration:Number(logDuration.value)||0};if(it.seasons.length){let si=Number(logSeason.value),ei=Number(logEpisode.value);it.seasons[si].watched[ei]=true;view.season=si+1;view.episode=ei+1}else if(it.type==='film')it.watched=true;db.views.push(view);persist();closeModal('logModal');toast('Visione registrata');if(view.season)rate(it.id,view.season-1,view.episode-1);else if(it.type==='film')rate(it.id)}
@@ -141,7 +145,7 @@ function addSeason(id){let it=db.items.find(x=>x.id===id),n=prompt('Quanti episo
 function deleteItem(id){if(!confirm('Eliminare questo contenuto e tutte le sue valutazioni?'))return;db.items=db.items.filter(x=>x.id!==id);db.views=db.views.filter(v=>v.itemId!==id);persist();closeModal('detailModal');toast('Contenuto eliminato')}
 function exportData(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-watch-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function importData(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.items)||!Array.isArray(x.views))throw 0;if(!confirm('Sostituire l’archivio attuale con quello importato?'))return;db=x;persist();toast('Archivio importato')}catch(_){toast('File non valido o incompatibile')}};r.readAsText(f);e.target.value=''}
-function clearData(){if(confirm('Cancellare definitivamente tutti i contenuti e le valutazioni salvati in questo browser?')){db={items:[],views:[]};persist();toast('Archivio cancellato')}}
+function clearData(){if(confirm('Cancellare definitivamente tutti i contenuti e le valutazioni salvati in questo browser?')){db={items:[],views:[]};persist();localStorage.removeItem('mywatch-missed');localStorage.removeItem('mywatch-tour');localStorage.removeItem('mywatch-last-n');localStorage.removeItem('mywatch-last-p');queue=[];touring=false;missActive=null;showMissed();fixLog.textContent=impLog.textContent=primeLog.textContent=imgLog.textContent='';toast('Archivio cancellato')}}
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',2400)}
 const TK='mywatch-tmdb';let found=[],pick=null,queue=[],timer,seq=0;
 apiKey.value=localStorage.getItem(TK)||'';
@@ -158,14 +162,19 @@ async function choose(i){let x=found[i],t=kind(x),it=db.items.find(a=>a.tmdb===x
  try{if(!it){let d=await tmdb((t==='film'?'movie/':'tv/')+x.id);it={id:uid(),tmdb:x.id,title:x.title||x.name,type:t,platform:missNames.includes(q.value)?'Netflix':'Altro',duration:t==='film'?d.runtime||0:d.episode_run_time?.[0]||(t==='anime'?24:45),created:new Date().toISOString(),seasons:t==='film'?[]:d.seasons.filter(s=>s.season_number>0&&s.episode_count>0).map(s=>({ratings:Array(s.episode_count).fill(null),watched:Array(s.episode_count).fill(false)}))}}}catch(e){toast('Caricamento non riuscito');return}
  pick=it;if(t==='film'){keep();it.watched=true;log(it);persist();loadPosters();if(missActive){resolveGroup(missActive);missActive=null}rate(it.id);return}
  if(!it.seasons.length){toast('Nessun episodio disponibile');return}
- pickTitle.textContent=it.title;pickBody.innerHTML=it.seasons.map((s,si)=>`<div class="row" style="margin:14px 0 8px"><b>Stagione ${si+1}</b><button class="close" onclick="allSeason(${si})">Tutta</button></div>`+s.watched.map((w,ei)=>`<button class="ep" data-s="${si}" data-e="${ei}" ${w?'disabled':''} onclick="this.classList.toggle('on')">${ei+1}</button>`).join('')).join('');pickModal.classList.add('open')}
-function allSeason(si){pickBody.querySelectorAll(`.ep[data-s="${si}"]:not(:disabled)`).forEach(b=>b.classList.add('on'))}
+ openPick(it)}
+function openPick(it){pick=it;pickTitle.textContent=it.title;pickBody.innerHTML=groups(it).map(g=>{let n=0;return `<div class="row" style="margin:14px 0 8px"><b>${esc(g.name)}</b><button class="close" onclick="allSeason('${g.members.join()}')">Tutta</button></div>`+g.members.map(si=>it.seasons[si].watched.map((w,ei)=>`<button class="ep ${w?'on was':''}" data-s="${si}" data-e="${ei}" onclick="this.classList.toggle('on')">${++n}</button>`).join('')).join('')}).join('');pickModal.classList.add('open')}
+function allSeason(list){list.split(',').forEach(si=>pickBody.querySelectorAll(`.ep[data-s="${si}"]`).forEach(b=>b.classList.add('on')))}
+function unsee(it,si,ei){it.seasons[si].watched[ei]=false;it.seasons[si].ratings[ei]=null;db.views=db.views.filter(v=>!(v.itemId===it.id&&v.season===si+1&&v.episode===ei+1));if(it.tmdb)(db.notSeen=db.notSeen||[]).push(`${it.tmdb}:${si}:${ei}`)}
+function allow(it,si,ei){db.notSeen=(db.notSeen||[]).filter(k=>k!==`${it.tmdb}:${si}:${ei}`)}
+function removeSeason(id,si){let it=db.items.find(x=>x.id===id);if(!confirm('Eliminare questa stagione e i suoi voti?'))return;let s=it.seasons[si];s.watched.forEach((w,ei)=>unsee(it,si,ei));s.hidden=true;s.join=false;persist();openDetail(id);editSeasons.open=true}
+function restoreSeason(id,si){let it=db.items.find(x=>x.id===id),s=it.seasons[si];s.hidden=false;s.watched.forEach((w,ei)=>allow(it,si,ei));persist();openDetail(id);editSeasons.open=true}
 function keep(){if(!db.items.includes(pick))db.items.push(pick)}
 function log(it,season,episode){db.views.push({id:uid(),itemId:it.id,date:new Date().toLocaleDateString('sv'),duration:it.duration||0,season,episode})}
-function savePick(){let on=[...pickBody.querySelectorAll('.ep.on')];if(!on.length){toast('Seleziona almeno un episodio');return}keep();queue=on.map(b=>[pick.id,+b.dataset.s,+b.dataset.e]);queue.forEach(([,s,e])=>{pick.seasons[s].watched[e]=true;log(pick,s+1,e+1)});persist();loadPosters();if(missActive){resolveGroup(missActive);missActive=null}closeModal('pickModal');nextRate()}
+function savePick(){let off=[...pickBody.querySelectorAll('.ep.was:not(.on)')],on=[...pickBody.querySelectorAll('.ep.on:not(.was)')];if(!on.length&&!off.length){closeModal('pickModal');return}keep();off.forEach(b=>unsee(pick,+b.dataset.s,+b.dataset.e));on.forEach(b=>allow(pick,+b.dataset.s,+b.dataset.e));if(document.querySelector('#detailModal.open'))setTimeout(()=>openDetail(pick.id));queue=on.map(b=>[pick.id,+b.dataset.s,+b.dataset.e]);queue.forEach(([,s,e])=>{pick.seasons[s].watched[e]=true;log(pick,s+1,e+1)});persist();loadPosters();if(missActive){resolveGroup(missActive);missActive=null}closeModal('pickModal');nextRate()}
 let touring=false;
 function nextRate(){let n=queue.shift();if(n){rate(...n);if(touring)rateEpisodeName.textContent+=` (ancora ${queue.length+1})`}else if(touring){touring=false;localStorage.removeItem('mywatch-tour')}}
-function startTour(){queue=pending().map(e=>e.season?[e.item.id,e.season-1,e.episode-1]:[e.item.id]);touring=queue.length>0;if(touring)nextRate()}
+function startTour(skip){queue=pending().filter(e=>!skip||!skip.has(watchKey(e))).map(e=>e.season?[e.item.id,e.season-1,e.episode-1]:[e.item.id]);touring=queue.length>0;if(touring)nextRate()}
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const isoDate=d=>{let[m,g,a]=d.split('/');return `20${a}-${m.padStart(2,'0')}-${g.padStart(2,'0')}`};
 let importing=false;
@@ -173,6 +182,7 @@ async function importNetflix(ev){let f=ev.target.files[0];ev.target.value='';if(
  if(!localStorage.getItem(TK)){toast('Salva prima la chiave TMDB');return}
  let rows=(await f.text()).split(/\r?\n/).slice(1).map(l=>l.match(/^"(.*)","(.*)"$/)).filter(Boolean).map(m=>({title:m[1].replace(/""/g,'"'),date:isoDate(m[2])}));
  if(!rows.length){impLog.textContent='File non riconosciuto.';return}
+ const before=seenKeys(),views=db.views.length;
  importing=true;let groups={},missed=[],added=0,done=0;
  rows.forEach(r=>{let p=r.title.split(': '),k=p.length>1?p[0]:r.title;(groups[k]=groups[k]||[]).push(r)});
  let total=Object.keys(groups).length;
@@ -181,9 +191,9 @@ async function importNetflix(ev){let f=ev.target.files[0];ev.target.value='';if(
    for(let r of rest){if(await importFilm(r))added++;else missed.push(r.title)}}
   catch(e){missed.push(...list.map(r=>r.title))}
   persist()}
- importing=false;loadPosters();localStorage.setItem('mywatch-tour','1');startTour();
+ importing=false;loadPosters();
  missed=missed.filter(t=>!(db.fixed||[]).includes(t));localStorage.setItem('mywatch-missed',JSON.stringify(missed));
- impLog.textContent=`Finito: ${added} nuove visioni. Non riconosciute: ${missed.length}.`;showMissed()}
+ showMissed();finishImport('n',impLog,before,views,missed.length)}
 async function importShow(name,list){let x=(await tmdb('search/tv','&query='+encodeURIComponent(name))).results[0];if(!x)return{rest:list,added:0};
  let d=await tmdb('tv/'+x.id),ss=d.seasons.filter(s=>s.season_number>0&&s.episode_count>0),names={};
  for(let si=0;si<ss.length;si++){let s=await tmdb(`tv/${x.id}/season/${ss[si].season_number}`);s.episodes.forEach((e,ei)=>{if(ei<ss[si].episode_count&&!/^episodio \d+$/i.test(e.name))(names[norm(e.name)]=names[norm(e.name)]||[]).push([si,ei])})}
@@ -211,12 +221,12 @@ const IMG='https://image.tmdb.org/t/p/';const cache={};
 function cached(p){return cache[p]||(cache[p]=tmdb(p).catch(e=>{delete cache[p];throw e}))}
 function thumb(it){return it.poster?`<img src="${IMG}w154${it.poster}" alt="" loading="lazy">`:`<div class="poster">${it.type==='film'?'▣':'▤'}</div>`}
 let loadingPosters=false;
-async function loadPosters(){if(loadingPosters)return;if(!localStorage.getItem(TK)){imgLog.textContent='Versione 16. Manca la chiave TMDB.';return}loadingPosters=true;
+async function loadPosters(){if(loadingPosters)return;if(!localStorage.getItem(TK)){imgLog.textContent='Versione 20. Manca la chiave TMDB.';return}loadingPosters=true;
  let todo=db.items.filter(i=>i.tmdb&&!i.poster),n=0,ok=0,err='';
  for(let it of todo){try{let d=await cached((it.type==='film'?'movie/':'tv/')+it.tmdb);it.poster=d.poster_path||null;if(it.poster)ok++}catch(e){err=String(e.message||e)}
   if(++n%10===0){persist();imgLog.textContent=`Scarico ${n} di ${todo.length}…`}}
  loadingPosters=false;if(n)persist();let have=db.items.filter(i=>i.poster).length;
- imgLog.textContent=`Versione 16. Locandine: ${have} di ${db.items.length} titoli.`+(err?' Ultimo errore: '+err:'')}
+ imgLog.textContent=`Versione 20. Locandine: ${have} di ${db.items.length} titoli.`+(err?' Ultimo errore: '+err:'')}
 function retryImages(){loadPosters()}
 let infoSeq=0;
 async function showInfo(id,si,ei){let n=++infoSeq;rateInfo.innerHTML='';let it=db.items.find(i=>i.id===id);if(!it||!it.tmdb||!localStorage.getItem(TK))return;
@@ -247,6 +257,7 @@ async function importPrime(ev){let f=ev.target.files[0];ev.target.value='';if(!f
  if(!localStorage.getItem(TK)){toast('Salva prima la chiave TMDB');return}
  let rows=(await f.text()).split(/\r?\n/).slice(1).map(l=>l.match(/^(?:"(.*)"|([^,"]*)),(\d+),(\d+),(\d{4}-\d\d-\d\d)$/)).filter(Boolean).map(m=>({title:m[1]??m[2],s:+m[3],e:+m[4],date:m[5]}));
  if(!rows.length){primeLog.textContent='File non riconosciuto.';return}
+ const before=seenKeys(),views=db.views.length;
  importing=true;let added=0,missed=[],done=0,shows={},skip=db.notSeen||[];
  for(let r of rows){primeLog.textContent=`Importo ${++done} di ${rows.length}: ${r.title}`;
   try{let film=!r.s,key=(film?'f':'t')+r.title,x=shows[key];
@@ -261,8 +272,7 @@ async function importPrime(ev){let f=ev.target.files[0];ev.target.value='';if(!f
    db.views.push({id:uid(),itemId:it.id,date:r.date,duration:it.duration,...(film?{}:{season:si+1,episode:ei+1})});added++}
   catch(e){missed.push(r.title)}}
  db.views.sort((a,b)=>a.date.localeCompare(b.date));persist();importing=false;loadPosters();
- primeLog.innerHTML=`Finito: ${added} nuove visioni. Non trovate: ${missed.length}.<br>`+missed.map(esc).join('<br>');
- localStorage.setItem('mywatch-tour','1');startTour()}
+ finishImport('p',primeLog,before,views,missed.length);if(missed.length)primeLog.innerHTML+='<br>Non trovate:<br>'+missed.map(esc).join('<br>')}
 function rule(t){let p=t.split(': '),show=p[0].trim(),n;
  if(!show||/^(Overlord|Adventure Time)/.test(t)||/Relight|: Pinto$/.test(t))return null;
  if(t==='Jujutsu Kaisen 0')return{show:t,film:true};
@@ -299,6 +309,14 @@ async function autoFix(){if(importing)return;if(!localStorage.getItem(TK)){toast
  fixLog.textContent=`Aggiunti: ${added}. Rimasti: ${left.length}.`;toast(`Aggiunti ${added}, rimasti ${left.length}`)}
 for(let inp of [q,searchBox]){let w=document.createElement('div');w.className='clr';w.style.marginBottom=getComputedStyle(inp).marginBottom;inp.style.marginBottom='0';inp.before(w);w.append(inp);let b=document.createElement('button');b.textContent='×';b.setAttribute('aria-label','Cancella');b.hidden=true;w.append(b);
  inp.addEventListener('input',()=>b.hidden=!inp.value);b.onclick=()=>{inp.value='';inp.dispatchEvent(new Event('input'));inp.focus()}}
+function watchKey(e){return `${e.item.id}:${e.season}:${e.episode}`}
+function seenKeys(){return new Set(allEpisodes().concat(filmList()).filter(e=>e.watched).map(watchKey))}
+function finishImport(k,box,before,views,miss){let n=db.views.length-views;
+ localStorage.setItem('mywatch-last-'+k,`${new Date().toLocaleString('it-IT')}: ${n} novità, ${miss} non riconosciuti`);showLast();
+ box.textContent=`Finito: ${n} novità aggiunte, quelle già presenti non sono state duplicate. Non riconosciuti: ${miss}.`;
+ if(n){localStorage.setItem('mywatch-tour','1');startTour(before)}}
+function showLast(){for(let[k,id]of[['n','impLog'],['p','primeLog']]){let t=localStorage.getItem('mywatch-last-'+k);document.getElementById(id).textContent=t?`Ultima importazione ${t}. Puoi caricare un nuovo file.`:''}}
+showLast();
 render();
 loadPosters();
 if(localStorage.getItem('mywatch-tour'))startTour();
