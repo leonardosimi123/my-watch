@@ -68,7 +68,7 @@ nav button{background:none;border:0;color:var(--muted);font-size:11px;display:fl
 <section id="settings" class="view">
 <h1>Impostazioni</h1>
 <div class="card" style="margin-bottom:12px"><h3>Ricerca titoli (TMDB)</h3><input id="apiKey" placeholder="Incolla la tua API Key" autocomplete="off" autocapitalize="off"><button class="btn" onclick="saveKey()">Salva chiave</button><p class="small">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>
-<div class="card" style="margin-bottom:12px"><h3>Immagini</h3><button class="btn" onclick="retryImages()">Scarica immagini</button><p class="small" id="imgLog"></p><h3>Importa da Netflix</h3><p class="small">Scegli NetflixViewingHistory.csv. Tieni l'app aperta finché non finisce.</p><input type="file" accept=".csv,text/csv" onchange="importNetflix(event)"><div id="impLog" class="small"></div><div id="missBox" style="display:none"><h3 id="missTitle"></h3><button class="btn" onclick="copyMissed()">Copia elenco</button><div id="missGroups"></div><textarea id="missText" rows="10" readonly style="width:100%;margin-top:8px"></textarea></div></div>
+<div class="card" style="margin-bottom:12px"><h3>Immagini</h3><button class="btn" onclick="retryImages()">Scarica immagini</button><p class="small" id="imgLog"></p><h3>Importa da Prime Video</h3><input type="file" accept=".csv,text/csv" onchange="importPrime(event)"><div id="primeLog" class="small"></div><h3>Importa da Netflix</h3><p class="small">Scegli NetflixViewingHistory.csv. Tieni l'app aperta finché non finisce.</p><input type="file" accept=".csv,text/csv" onchange="importNetflix(event)"><div id="impLog" class="small"></div><div id="missBox" style="display:none"><h3 id="missTitle"></h3><button class="btn" onclick="copyMissed()">Copia elenco</button><div id="missGroups"></div><textarea id="missText" rows="10" readonly style="width:100%;margin-top:8px"></textarea></div></div>
 <div class="card"><h3>Archivio e privacy</h3><p class="muted">I dati sono salvati localmente nel browser di questo dispositivo. Non vengono caricati su un server da questa app.</p><div class="actions"><button class="btn secondary" onclick="exportData()">Esporta backup</button><button class="btn secondary" onclick="document.getElementById('importFile').click()">Importa backup</button><input id="importFile" type="file" accept="application/json" style="display:none" onchange="importData(event)"></div></div>
 <div class="card" style="margin-top:12px"><h3>Importazione cronologie</h3><p class="muted">Puoi importare un backup JSON creato da My Watch. L'importazione diretta dei dati Netflix, Prime Video o Sky Go richiede un convertitore specifico, da aggiungere dopo aver verificato il formato dei file esportati.</p></div>
 <div class="card" style="margin-top:12px"><h3>Piattaforme previste</h3><p class="muted">Netflix · Prime Video · Sky Go</p><p class="small">Nessuna connessione è attiva in questa versione. Le API e i metodi di esportazione ufficiali verranno integrati soltanto dove consentito e tecnicamente possibile.</p></div>
@@ -210,12 +210,12 @@ const IMG='https://image.tmdb.org/t/p/';const cache={};
 function cached(p){return cache[p]||(cache[p]=tmdb(p).catch(e=>{delete cache[p];throw e}))}
 function thumb(it){return it.poster?`<img src="${IMG}w154${it.poster}" alt="" loading="lazy">`:`<div class="poster">${it.type==='film'?'▣':'▤'}</div>`}
 let loadingPosters=false;
-async function loadPosters(){if(loadingPosters)return;if(!localStorage.getItem(TK)){imgLog.textContent='Versione 13. Manca la chiave TMDB.';return}loadingPosters=true;
+async function loadPosters(){if(loadingPosters)return;if(!localStorage.getItem(TK)){imgLog.textContent='Versione 14. Manca la chiave TMDB.';return}loadingPosters=true;
  let todo=db.items.filter(i=>i.tmdb&&!i.poster),n=0,ok=0,err='';
  for(let it of todo){try{let d=await cached((it.type==='film'?'movie/':'tv/')+it.tmdb);it.poster=d.poster_path||null;if(it.poster)ok++}catch(e){err=String(e.message||e)}
   if(++n%10===0){persist();imgLog.textContent=`Scarico ${n} di ${todo.length}…`}}
  loadingPosters=false;if(n)persist();let have=db.items.filter(i=>i.poster).length;
- imgLog.textContent=`Versione 13. Locandine: ${have} di ${db.items.length} titoli.`+(err?' Ultimo errore: '+err:'')}
+ imgLog.textContent=`Versione 14. Locandine: ${have} di ${db.items.length} titoli.`+(err?' Ultimo errore: '+err:'')}
 function retryImages(){loadPosters()}
 let infoSeq=0;
 async function showInfo(id,si,ei){let n=++infoSeq;rateInfo.innerHTML='';let it=db.items.find(i=>i.id===id);if(!it||!it.tmdb||!localStorage.getItem(TK))return;
@@ -237,6 +237,26 @@ function notSeen(){let{id,si,ei}=currentRating,it=db.items.find(x=>x.id===id);if
  if(it.tmdb)(db.notSeen=db.notSeen||[]).push(it.type==='film'?`f${it.tmdb}`:`${it.tmdb}:${si}:${ei}`);
  persist();closeModal('rateModal');let m=document.getElementById('detailModal');if(m&&m.classList.contains('open')){if(db.items.includes(it))openDetail(id);else closeModal('detailModal')}
  toast('Rimosso dai visti');nextRate()}
+async function importPrime(ev){let f=ev.target.files[0];ev.target.value='';if(!f||importing)return;
+ if(!localStorage.getItem(TK)){toast('Salva prima la chiave TMDB');return}
+ let rows=(await f.text()).split(/\r?\n/).slice(1).map(l=>l.match(/^(?:"(.*)"|([^,"]*)),(\d+),(\d+),(\d{4}-\d\d-\d\d)$/)).filter(Boolean).map(m=>({title:m[1]??m[2],s:+m[3],e:+m[4],date:m[5]}));
+ if(!rows.length){primeLog.textContent='File non riconosciuto.';return}
+ importing=true;let added=0,missed=[],done=0,shows={},skip=db.notSeen||[];
+ for(let r of rows){primeLog.textContent=`Importo ${++done} di ${rows.length}: ${r.title}`;
+  try{let film=!r.s,key=(film?'f':'t')+r.title,x=shows[key];
+   if(!x){let res=(await tmdb(`search/${film?'movie':'tv'}`,'&query='+encodeURIComponent(r.title))).results;let m=res.find(a=>norm(a.title||a.name)===norm(r.title))||res[0];if(!m){missed.push(r.title);continue}
+    x=shows[key]={m,d:await tmdb((film?'movie/':'tv/')+m.id)}}
+   let{m,d}=x,it=db.items.find(a=>a.tmdb===m.id&&(a.type==='film')===film),ss=film?[]:d.seasons.filter(s=>s.season_number>0&&s.episode_count>0),si=ss.findIndex(s=>s.season_number===r.s),ei=r.e-1;
+   if(!film&&(si<0||ei>=ss[si].episode_count)){missed.push(`${r.title} S${r.s} E${r.e}`);continue}
+   if(skip.includes(film?`f${m.id}`:`${m.id}:${si}:${ei}`))continue;
+   if(film&&it)continue;
+   if(!it){it={id:uid(),tmdb:m.id,title:m.title||m.name,type:film?'film':kind({...m,media_type:'tv'}),platform:'Prime Video',duration:(film?d.runtime:d.episode_run_time?.[0])||24,watched:film,created:new Date().toISOString(),seasons:ss.map(s=>({ratings:Array(s.episode_count).fill(null),watched:Array(s.episode_count).fill(false)}))};db.items.push(it)}
+   if(!film){let s=it.seasons[si];if(!s||ei>=s.watched.length){missed.push(`${r.title} S${r.s} E${r.e}`);continue}if(s.watched[ei])continue;s.watched[ei]=true}
+   db.views.push({id:uid(),itemId:it.id,date:r.date,duration:it.duration,...(film?{}:{season:si+1,episode:ei+1})});added++}
+  catch(e){missed.push(r.title)}}
+ db.views.sort((a,b)=>a.date.localeCompare(b.date));persist();importing=false;loadPosters();
+ primeLog.innerHTML=`Finito: ${added} nuove visioni. Non trovate: ${missed.length}.<br>`+missed.map(esc).join('<br>');
+ localStorage.setItem('mywatch-tour','1');startTour()}
 render();
 loadPosters();
 if(localStorage.getItem('mywatch-tour'))startTour();
