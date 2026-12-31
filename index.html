@@ -38,6 +38,10 @@ nav button{background:none;border:0;color:var(--muted);font-size:11px;display:fl
 .season.axis{width:46px;position:sticky;left:0;z-index:2;background:var(--panel)}.axis .episode{background:transparent;color:var(--muted);opacity:1}
 .axis .epn{display:flex;align-items:center;justify-content:center;color:var(--text);font-size:14px}
 .clr{position:relative}.clr input{padding-right:44px!important}.clr input::-webkit-search-cancel-button{display:none}.clr button{position:absolute;right:6px;top:0;bottom:0;margin:auto;width:32px;height:32px;border:0;background:transparent;color:var(--muted);font-size:22px}
+.fold{background:var(--panel);border:1px solid var(--line);border-radius:16px;margin-top:12px;padding:0 14px}
+.fold>summary{display:flex;align-items:center;gap:8px;min-height:54px;list-style:none;cursor:pointer;font-weight:800;font-size:17px}
+.fold>summary::-webkit-details-marker{display:none}.fold>summary::after{content:'›';margin-left:auto;font-size:26px;transition:transform .2s}
+.fold[open]>summary::after{transform:rotate(90deg)}.fold[open]{padding-bottom:14px}
 </style>
 </head>
 <body>
@@ -221,12 +225,12 @@ const IMG='https://image.tmdb.org/t/p/';const cache={};
 function cached(p){return cache[p]||(cache[p]=tmdb(p).catch(e=>{delete cache[p];throw e}))}
 function thumb(it){return it.poster?`<img src="${IMG}w154${it.poster}" alt="" loading="lazy">`:`<div class="poster">${it.type==='film'?'▣':'▤'}</div>`}
 let loadingPosters=false;
-async function loadPosters(){if(loadingPosters)return;if(!localStorage.getItem(TK)){imgLog.textContent='Versione 20. Manca la chiave TMDB.';return}loadingPosters=true;
+async function loadPosters(){if(loadingPosters)return;if(!localStorage.getItem(TK)){imgLog.textContent='Versione 21. Manca la chiave TMDB.';return}loadingPosters=true;
  let todo=db.items.filter(i=>i.tmdb&&!i.poster),n=0,ok=0,err='';
  for(let it of todo){try{let d=await cached((it.type==='film'?'movie/':'tv/')+it.tmdb);it.poster=d.poster_path||null;if(it.poster)ok++}catch(e){err=String(e.message||e)}
   if(++n%10===0){persist();imgLog.textContent=`Scarico ${n} di ${todo.length}…`}}
  loadingPosters=false;if(n)persist();let have=db.items.filter(i=>i.poster).length;
- imgLog.textContent=`Versione 20. Locandine: ${have} di ${db.items.length} titoli.`+(err?' Ultimo errore: '+err:'')}
+ imgLog.textContent=`Versione 21. Locandine: ${have} di ${db.items.length} titoli.`+(err?' Ultimo errore: '+err:'')}
 function retryImages(){loadPosters()}
 let infoSeq=0;
 async function showInfo(id,si,ei){let n=++infoSeq;rateInfo.innerHTML='';let it=db.items.find(i=>i.id===id);if(!it||!it.tmdb||!localStorage.getItem(TK))return;
@@ -317,6 +321,13 @@ function finishImport(k,box,before,views,miss){let n=db.views.length-views;
  if(n){localStorage.setItem('mywatch-tour','1');startTour(before)}}
 function showLast(){for(let[k,id]of[['n','impLog'],['p','primeLog']]){let t=localStorage.getItem('mywatch-last-'+k);document.getElementById(id).textContent=t?`Ultima importazione ${t}. Puoi caricare un nuovo file.`:''}}
 showLast();
+function fold(at,title,nodes,extra){let d=document.createElement('details'),s=document.createElement('summary');d.className='fold';s.append(title);if(extra)s.append(extra);d.append(s);at.before(d);d.append(...nodes);return d}
+{let row=pendingCount.parentNode,h2=recentList.previousElementSibling;
+ fold(row,'Da valutare',[pendingList],pendingCount);row.remove();
+ fold(h2,h2.textContent,[recentList]);h2.remove();
+ let st=document.getElementById('settings');
+ for(let card of [...st.querySelectorAll(':scope > .card')]){let parts=[];for(let el of [...card.children]){if(el.tagName==='H3')parts.push({t:el.textContent,n:[]});else parts.at(-1)?.n.push(el)}parts.forEach(p=>fold(card,p.t,p.n));card.remove()}
+ let del=st.querySelector('[onclick="clearData()"]'),arch=[...st.querySelectorAll('.fold')].find(d=>d.firstChild.textContent.startsWith('Archivio'));if(del&&arch){let w=del.parentNode;arch.append(w)}}
 render();
 loadPosters();
 if(localStorage.getItem('mywatch-tour'))startTour();
